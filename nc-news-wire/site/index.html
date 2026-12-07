@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NC News Wire</title>
+<meta name="description" content="A live, filterable feed of headlines from North Carolina news outlets: newspapers, TV and radio stations, digital sites, newsletters and blogs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf7,#121417);--card:light-dark(#ffffff,#1a1d21);--ink:light-dark(#16181b,#eceae5);--mute:light-dark(#5c6066,#a3a6ab);
+--line:light-dark(#e4e1da,#2a2e34);--accent:light-dark(#0b5cad,#6cb0f5);--band:light-dark(#0f2a47,#0b1a2c);
+--lp:#c2410c;--sp:#9a3412;--np:#7c2d12;--ln:#0f766e;--sn:#0e7490;--nn:#475569;--spt:#4d7c0f;--op:#7e22ce}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Libre Franklin",system-ui,sans-serif}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{background:var(--band);color:#f4f2ec;padding:22px max(4vw,16px) 18px}
+.top{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between}
+h1{margin:0;font-size:clamp(28px,4vw,40px);font-weight:800;line-height:1.05;letter-spacing:-.01em}
+h1 span{color:#8fc3f7}
+.sub{margin:6px 0 0;color:#c9d3de;font-size:15px;max-width:60ch}
+.stats{display:flex;gap:22px;flex-wrap:wrap}
+.stat b{display:block;font-size:26px;font-weight:800;line-height:1}
+.stat small{color:#c9d3de;font-size:13px}
+
+.bar{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px max(4vw,16px)}
+.bar-in{max-width:1240px;margin:0 auto;display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=search],select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-height:44px}
+input[type=search]{flex:1 1 260px}
+select{flex:0 1 auto;max-width:100%}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.chip{flex:none;font:inherit;font-size:14px;font-weight:500;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 13px;min-height:40px;cursor:pointer;display:inline-flex;gap:7px;align-items:center}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--k,var(--mute))}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip:focus-visible,select:focus-visible,input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+label.tog{display:inline-flex;gap:8px;align-items:center;font-size:14px;min-height:44px;cursor:pointer}
+label.tog input{width:18px;height:18px}
+@media(max-width:700px){.bar{position:static}.row select{flex:1 1 calc(50% - 4px)}}
+.reset{font:inherit;font-size:14px;background:none;border:0;color:var(--accent);text-decoration:underline;cursor:pointer;min-height:44px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div>
+      <h1>NC News <span>Wire</span></h1>
+      <p class="sub">Latest headlines from North Carolina newspapers, TV and radio stations, digital outlets, newsletters and blogs, refreshed automatically.</p>
+    </div>
+    <div class="stats" aria-live="polite">
+      <div class="stat"><b id="sItems">–</b><small>headlines shown</small></div>
+      <div class="stat"><b id="sOutlets">–</b><small>outlets reporting</small></div>
+      <div class="stat"><b id="sUpd">–</b><small>last updated</small></div>
+    </div>
+  </div>
+</header>
+
+<div class="bar">
+  <div class="bar-in">
+    <div class="row">
+      <input type="search" id="q" placeholder="Search headlines or outlets" aria-label="Search headlines or outlets">
+      <select id="region" aria-label="Region"><option value="">All regions</option></select>
+      <select id="county" aria-label="County"><option value="">All counties</option></select>
+      <select id="group" aria-label="Outlet type"><option value="">All outlet types</option></select>
+      <select id="outlet" aria-label="Outlet"><option value="">All outlets</option></select>
+      <select id="win" aria-label="Time window">
+        <option value="24">Past 24 hours</option><option value="72">Past 3 days</option><option value="168" selected>Past 7 days</option>
+      </select>
+    </div>
+    <div class="row">
+      <div class="chips" id="topics" role="group" aria-label="Topics"></div>
+    </div>
+    <div class="row">
+      <label class="tog"><input type="checkbox" id="nopay"> Hide paywalled outlets</label>
+      <label class="tog"><input type="checkbox" id="dated"> Only stories with a publish time</label>
+      <button class="reset" id="reset" type="button">Clear filters</button>
+    </div>
+  </div>
+</div>
+
+<style>
+main{padding:18px max(4vw,16px) 48px}
+.wrap{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.day{margin:18px 0 6px;font-size:13px;font-weight:700;color:var(--mute);text-transform:none;border-bottom:2px solid var(--ink);padding-bottom:4px}
+.day:first-child{margin-top:0}
+ol.feed{list-style:none;margin:0;padding:0}
+.it{display:grid;grid-template-columns:68px minmax(0,1fr);gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.tm{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap;padding-top:2px}
+.tm .est{font-size:11px;display:block}
+.hl{font-size:17px;font-weight:700;line-height:1.3;text-decoration:none;text-wrap:pretty}
+.hl:hover{text-decoration:underline;text-decoration-thickness:2px}
+.meta{grid-column:2;display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--mute);align-items:center}
+.src{font:inherit;font-weight:700;color:var(--ink);background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.src:hover{text-decoration:underline}
+.tag{display:inline-flex;align-items:center;gap:5px;font-weight:500}
+.tag i{width:8px;height:8px;border-radius:50%;background:var(--k)}
+.pay{font-size:12px;border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.more{font:inherit;font-weight:700;margin:18px 0;padding:12px 18px;min-height:44px;border-radius:8px;border:1px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+.empty{padding:40px 0;color:var(--mute);font-size:16px}
+@media(max-width:520px){.it{grid-template-columns:minmax(0,1fr)}.meta{grid-column:1}.tm{order:2}.hl{font-size:16px}}
+</style>
+<main>
+  <div class="wrap">
+    <section aria-label="Headlines">
+      <div id="feed"><p class="empty">Loading headlines…</p></div>
+      <button class="more" id="more" type="button" hidden>Show more</button>
+    </section>
+<style>
+aside{display:grid;gap:22px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.box h2{margin:0 0 10px;font-size:15px;font-weight:800}
+.bars{display:grid;gap:7px}
+.b{display:grid;grid-template-columns:118px minmax(0,1fr) 38px;gap:8px;align-items:center;font-size:13px;background:none;border:0;padding:2px 0;color:var(--ink);font-family:inherit;text-align:left;cursor:pointer;min-height:28px}
+.b span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b .tr{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.b .tr i{display:block;height:100%;background:var(--k,var(--accent));border-radius:5px}
+.b .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:0}
+.note a{color:var(--accent)}
+</style>
+    <aside>
+      <div class="box"><h2>Topic mix</h2><div class="bars" id="mix"></div></div>
+      <div class="box"><h2>Most active outlets</h2><div class="bars" id="top"></div></div>
+      <div class="box"><h2>About this feed</h2>
+        <p class="note">Headlines come from each outlet's RSS feed, or from its homepage when it has none. Topics are assigned automatically from the headline and link, so expect some misfiles. Times are Eastern; a “~” time is when the story was first seen rather than published. Stories stay for 7 days.</p>
+        <p class="note" id="health"></p>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script>
+{
+const TOPICS=[["LP","Local politics","--lp"],["SP","State politics","--sp"],["NP","National politics","--np"],["LN","Local news","--ln"],["SN","State news","--sn"],["NN","National news","--nn"],["SPT","Sports","--spt"],["OP","Opinion","--op"]];
+const TL=Object.fromEntries(TOPICS.map(t=>[t[0],t]));
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl=u=>/^https?:\/\//i.test(u)?u:"#";
+const fmtT=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit"});
+const fmtD=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",weekday:"long",month:"long",day:"numeric"});
+const dayKey=d=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}).format(d);
+let OUT={},ITEMS=[],META={},shown=150,sel=new Set();
+
+function fillSelect(el,vals,label){const cur=el.value;el.innerHTML=`<option value="">${label}</option>`+vals.map(v=>`<option value="${esc(v[0])}">${esc(v[1])}</option>`).join("");if([...el.options].some(o=>o.value===cur))el.value=cur}
+function buildTopicChips(){
+  $("topics").innerHTML=`<button class="chip" type="button" data-t="POL" aria-pressed="false">All politics</button>`+
+    TOPICS.map(([k,l,c])=>`<button class="chip" type="button" data-t="${k}" style="--k:var(${c})" aria-pressed="false"><i></i>${l}</button>`).join("");
+  $("topics").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const t=b.dataset.t;
+    if(t==="POL"){const all=["LP","SP","NP"].every(x=>sel.has(x));["LP","SP","NP"].forEach(x=>all?sel.delete(x):sel.add(x))}
+    else sel.has(t)?sel.delete(t):sel.add(t);
+    shown=150;render()});
+}
+function readQuery(){const p=new URLSearchParams(location.search);
+  ["q","region","county","group","outlet","win"].forEach(k=>{if(p.has(k))$(k).value=p.get(k)});
+  sel=new Set((p.get("topics")||"").split(",").filter(x=>TL[x]));
+  $("nopay").checked=p.get("nopay")==="1";$("dated").checked=p.get("dated")==="1"}
+function writeQuery(){const p=new URLSearchParams();
+  ["q","region","county","group","outlet"].forEach(k=>{if($(k).value)p.set(k,$(k).value)});
+  if($("win").value!=="168")p.set("win",$("win").value);
+  if(sel.size)p.set("topics",[...sel].join(","));
+  if($("nopay").checked)p.set("nopay","1");if($("dated").checked)p.set("dated","1");
+  const s=p.toString();history.replaceState(null,"",s?"?"+s:location.pathname)}
+
+function filtered(ignoreTopic){
+  const q=$("q").value.trim().toLowerCase(),r=$("region").value,c=$("county").value,g=$("group").value,o=$("outlet").value;
+  const since=Date.now()-(+$("win").value)*3600e3,np=$("nopay").checked,dated=$("dated").checked;
+  return ITEMS.filter(it=>{const ou=OUT[it.o];if(!ou)return false;
+    if(it.ts<since)return false;
+    if(r&&ou.region!==r)return false;
+    if(c&&!ou.counties.includes(c))return false;
+    if(g&&ou.group!==g)return false;
+    if(o&&String(it.o)!==o)return false;
+    if(np&&ou.access==="Paywalled")return false;
+    if(dated&&!it.dated)return false;
+    if(!ignoreTopic&&sel.size&&!sel.has(it.c))return false;
+    if(q&&!(it.t.toLowerCase().includes(q)||ou.name.toLowerCase().includes(q)))return false;
+    return true})}
+
+function render(){
+  writeQuery();
+  document.querySelectorAll("#topics .chip").forEach(b=>{const t=b.dataset.t;
+    b.setAttribute("aria-pressed",t==="POL"?String(["LP","SP","NP"].every(x=>sel.has(x))):String(sel.has(t)))});
+  const list=filtered(false);
+  $("sItems").textContent=list.length.toLocaleString();
+  $("sOutlets").textContent=new Set(list.map(i=>i.o)).size.toLocaleString();
+  let html="",last="";
+  for(const it of list.slice(0,shown)){const d=new Date(it.ts),k=dayKey(d);
+    if(k!==last){if(last)html+="</ol>";html+=`<h2 class="day">${esc(fmtD.format(d))}</h2><ol class="feed">`;last=k}
+    const ou=OUT[it.o],tp=TL[it.c]||TL.LN,where=ou.region==="Statewide"?"Statewide":[ou.place,ou.county&&ou.county+" Co."].filter(Boolean).join(", ")||ou.region;
+    html+=`<li class="it"><div class="tm">${it.dated?"":"~"}${esc(fmtT.format(d))}</div><div>
+      <a class="hl" href="${esc(safeUrl(it.u))}" target="_blank" rel="noopener">${esc(it.t)}</a></div>
+      <div class="meta"><button class="src" type="button" data-o="${it.o}" title="Show only ${esc(ou.name)}">${esc(ou.name)}</button>
+      <span>${esc(where)}</span><span class="tag" style="--k:var(${tp[2]})"><i></i>${tp[1]}</span>${ou.access==="Paywalled"?'<span class="pay">Paywall</span>':ou.access==="Limited access"?'<span class="pay">Metered</span>':""}</div></li>`}
+  if(last)html+="</ol>";
+  $("feed").innerHTML=html||`<p class="empty">No headlines match these filters. Try a longer time window or clear a filter.</p>`;
+  $("more").hidden=list.length<=shown;
+  $("more").textContent=`Show more (${(list.length-shown).toLocaleString()} left)`;
+  sideBars();
+}
+function bars(el,rows,max,attr){el.innerHTML=rows.map(r=>`<button class="b" type="button" ${attr}="${esc(r.k)}" style="--k:${r.col||"var(--accent)"}"><span>${esc(r.l)}</span><span class="tr"><i style="width:${max?Math.max(2,r.n/max*100):0}%"></i></span><span class="n">${r.n}</span></button>`).join("")||'<p class="note">Nothing yet.</p>'}
+function sideBars(){
+  const base=filtered(true),cnt={};base.forEach(i=>cnt[i.c]=(cnt[i.c]||0)+1);
+  const rows=TOPICS.map(([k,l,c])=>({k,l,n:cnt[k]||0,col:`var(${c})`}));
+  bars($("mix"),rows,Math.max(...rows.map(r=>r.n)),"data-t");
+  const oc={};filtered(false).forEach(i=>oc[i.o]=(oc[i.o]||0)+1);
+  const top=Object.entries(oc).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([o,n])=>({k:o,l:OUT[o].name,n}));
+  bars($("top"),top,top[0]?.n||0,"data-o");
+}
+$("mix").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(!b)return;const t=b.dataset.t;sel=sel.size===1&&sel.has(t)?new Set():new Set([t]);shown=150;render()});
+$("top").addEventListener("click",e=>{const b=e.target.closest("[data-o]");if(b){$("outlet").value=b.dataset.o;shown=150;render()}});
+$("feed").addEventListener("click",e=>{const b=e.target.closest(".src");if(b){$("outlet").value=b.dataset.o;shown=150;render();scrollTo({top:0})}});
+$("more").addEventListener("click",()=>{shown+=150;render()});
+let tq;$("q").addEventListener("input",()=>{clearTimeout(tq);tq=setTimeout(()=>{shown=150;render()},200)});
+["region","county","group","outlet","win","nopay","dated"].forEach(id=>$(id).addEventListener("change",()=>{shown=150;if(id==="region")fillCounties();render()}));
+$("reset").addEventListener("click",()=>{["q","region","county","group","outlet"].forEach(k=>$(k).value="");$("win").value="168";$("nopay").checked=$("dated").checked=false;sel=new Set();fillCounties();shown=150;render()});
+
+function fillCounties(){const r=$("region").value,s=new Set();
+  Object.values(OUT).forEach(o=>{if(!r||o.region===r)o.counties.forEach(c=>s.add(c))});
+  fillSelect($("county"),[...s].sort().map(c=>[c,c+" County"]),"All counties")}
+
+async function load(first){
+  try{
+    const [it,ou]=await Promise.all([fetch("data/items.json",{cache:"no-store"}).then(r=>r.json()),first?fetch("data/outlets.json",{cache:"no-store"}).then(r=>r.json()):null]);
+    if(ou){OUT={};ou.forEach(o=>{o.counties=String(o.county||"").split("/").map(s=>s.trim()).filter(Boolean);OUT[o.id]=o});
+      const uniq=k=>[...new Set(ou.map(o=>o[k]).filter(Boolean))].sort();
+      fillSelect($("region"),uniq("region").map(v=>[v,v]),"All regions");
+      fillSelect($("group"),uniq("group").map(v=>[v,v]),"All outlet types");
+      fillSelect($("outlet"),[...ou].sort((a,b)=>a.name.localeCompare(b.name)).map(o=>[String(o.id),o.name]),"All outlets");
+      buildTopicChips();readQuery();fillCounties();readQuery()}
+    META=it.meta||{};
+    ITEMS=(it.items||[]).map(x=>({...x,ts:Date.parse(x.p)})).filter(x=>!isNaN(x.ts)).sort((a,b)=>b.ts-a.ts);
+    const u=META.updated?new Date(META.updated):null;
+    $("sUpd").textContent=u?fmtT.format(u):"–";
+    $("health").textContent=META.outlets_total?`Last run: ${META.outlets_ok} of ${META.outlets_total} outlets returned recent stories.`:"";
+    render();
+  }catch(err){if(first)$("feed").innerHTML=`<p class="empty">The feed hasn't been generated yet, or couldn't be loaded. Check back after the next update.</p>`}
+}
+load(true);
+setInterval(()=>{if(document.visibilityState==="visible")load(false)},10*60*1000);
+}
+</script>
+</body>
+</html>
