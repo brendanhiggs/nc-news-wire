@@ -52,7 +52,7 @@ label.tog input{width:18px;height:18px}
       <p class="sub">Latest headlines from North Carolina newspapers, TV and radio stations, digital outlets, newsletters and blogs, refreshed automatically.</p>
     </div>
     <div class="stats" aria-live="polite">
-      <div class="stat"><b id="sItems">–</b><small>headlines shown</small></div>
+      <div class="stat"><b id="sItems">–</b><small>stories shown</small></div>
       <div class="stat"><b id="sOutlets">–</b><small>outlets reporting</small></div>
       <div class="stat"><b id="sUpd">–</b><small>last updated</small></div>
     </div>
@@ -100,6 +100,14 @@ ol.feed{list-style:none;margin:0;padding:0}
 .tag{display:inline-flex;align-items:center;gap:5px;font-weight:500}
 .tag i{width:8px;height:8px;border-radius:50%;background:var(--k)}
 .pay{font-size:12px;border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.also{flex-basis:100%;font-size:13px}
+.also summary{cursor:pointer;color:var(--accent);font-weight:700;min-height:32px;display:inline-flex;align-items:center;list-style:none}
+.also summary::-webkit-details-marker{display:none}
+.also summary::before{content:"▸";margin-right:5px;transition:transform .15s}
+.also[open] summary::before{transform:rotate(90deg)}
+.also ul{list-style:none;margin:4px 0 2px;padding:8px 12px;border-left:3px solid var(--line);display:grid;gap:5px}
+.also li a{font-weight:700;color:var(--ink)}
+.also li span{color:var(--mute)}
 .more{font:inherit;font-weight:700;margin:18px 0;padding:12px 18px;min-height:44px;border-radius:8px;border:1px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
 .empty{padding:40px 0;color:var(--mute);font-size:16px}
 @media(max-width:520px){.it{grid-template-columns:minmax(0,1fr)}.meta{grid-column:1}.tm{order:2}.hl{font-size:16px}}
@@ -181,25 +189,42 @@ function filtered(ignoreTopic){
     if(q&&!(it.t.toLowerCase().includes(q)||ou.name.toLowerCase().includes(q)))return false;
     return true})}
 
+const normT=t=>t.toLowerCase().normalize("NFKD").replace(/[\u2018\u2019\u201c\u201d'"]/g,"").replace(/^(video|watch|photos?|update|updated|breaking|live)\s*[:|-]\s*/,"").replace(/[^a-z0-9]+/g," ").trim();
+function cluster(list){
+  const by=new Map(),groups=[];
+  for(const it of list){const k=normT(it.t);let g=by.get(k);
+    if(!g){g={k,items:[]};by.set(k,g);groups.push(g)}
+    if(!g.items.some(x=>x.o===it.o))g.items.push(it)}
+  for(const g of groups){
+    g.items.sort((a,b)=>a.ts-b.ts);
+    g.ts=g.items[0].ts;g.dated=g.items[0].dated;
+    g.lead=g.items.find(x=>OUT[x.o].access!=="Paywalled")||g.items[0]}
+  return groups.sort((a,b)=>b.ts-a.ts)}
+const payTag=ou=>ou.access==="Paywalled"?'<span class="pay">Paywall</span>':ou.access==="Limited access"?'<span class="pay">Metered</span>':"";
+const whereOf=ou=>ou.region==="Statewide"?"Statewide":[ou.place,ou.county&&ou.county+" Co."].filter(Boolean).join(", ")||ou.region;
 function render(){
   writeQuery();
   document.querySelectorAll("#topics .chip").forEach(b=>{const t=b.dataset.t;
     b.setAttribute("aria-pressed",t==="POL"?String(["LP","SP","NP"].every(x=>sel.has(x))):String(sel.has(t)))});
-  const list=filtered(false);
-  $("sItems").textContent=list.length.toLocaleString();
+  const list=filtered(false),groups=cluster(list);
+  $("sItems").textContent=groups.length.toLocaleString();
   $("sOutlets").textContent=new Set(list.map(i=>i.o)).size.toLocaleString();
   let html="",last="";
-  for(const it of list.slice(0,shown)){const d=new Date(it.ts),k=dayKey(d);
+  for(const g of groups.slice(0,shown)){const it=g.lead,d=new Date(g.ts),k=dayKey(d);
     if(k!==last){if(last)html+="</ol>";html+=`<h2 class="day">${esc(fmtD.format(d))}</h2><ol class="feed">`;last=k}
-    const ou=OUT[it.o],tp=TL[it.c]||TL.LN,where=ou.region==="Statewide"?"Statewide":[ou.place,ou.county&&ou.county+" Co."].filter(Boolean).join(", ")||ou.region;
-    html+=`<li class="it"><div class="tm">${it.dated?"":"~"}${esc(fmtT.format(d))}</div><div>
+    const ou=OUT[it.o],tp=TL[it.c]||TL.LN,others=g.items.filter(x=>x!==it);
+    let more="";
+    if(others.length){
+      more=`<details class="also"><summary>+${others.length} more outlet${others.length>1?"s":""}</summary><ul>`+
+        g.items.map(x=>{const o=OUT[x.o];return `<li><a href="${esc(safeUrl(x.u))}" target="_blank" rel="noopener">${esc(o.name)}</a> <span>${esc(whereOf(o))} · ${x.dated?"":"~"}${esc(fmtT.format(new Date(x.ts)))}</span> ${payTag(o)}</li>`}).join("")+`</ul></details>`}
+    html+=`<li class="it"><div class="tm">${g.dated?"":"~"}${esc(fmtT.format(d))}</div><div>
       <a class="hl" href="${esc(safeUrl(it.u))}" target="_blank" rel="noopener">${esc(it.t)}</a></div>
       <div class="meta"><button class="src" type="button" data-o="${it.o}" title="Show only ${esc(ou.name)}">${esc(ou.name)}</button>
-      <span>${esc(where)}</span><span class="tag" style="--k:var(${tp[2]})"><i></i>${tp[1]}</span>${ou.access==="Paywalled"?'<span class="pay">Paywall</span>':ou.access==="Limited access"?'<span class="pay">Metered</span>':""}</div></li>`}
+      <span>${esc(whereOf(ou))}</span><span class="tag" style="--k:var(${tp[2]})"><i></i>${tp[1]}</span>${payTag(ou)}${more}</div></li>`}
   if(last)html+="</ol>";
   $("feed").innerHTML=html||`<p class="empty">No headlines match these filters. Try a longer time window or clear a filter.</p>`;
-  $("more").hidden=list.length<=shown;
-  $("more").textContent=`Show more (${(list.length-shown).toLocaleString()} left)`;
+  $("more").hidden=groups.length<=shown;
+  $("more").textContent=`Show more (${(groups.length-shown).toLocaleString()} left)`;
   sideBars();
 }
 function bars(el,rows,max,attr){el.innerHTML=rows.map(r=>`<button class="b" type="button" ${attr}="${esc(r.k)}" style="--k:${r.col||"var(--accent)"}"><span>${esc(r.l)}</span><span class="tr"><i style="width:${max?Math.max(2,r.n/max*100):0}%"></i></span><span class="n">${r.n}</span></button>`).join("")||'<p class="note">Nothing yet.</p>'}
