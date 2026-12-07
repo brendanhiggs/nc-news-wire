@@ -40,6 +40,10 @@ JUNK_TITLE = re.compile(r"^(read more|continue reading|more|view all|see all|loa
                         r"log in|menu|home|next|previous|share|comments?)$|sign up for|newsletter|mugshots", re.I)
 STATE_LEAD = re.compile(r"^(carolina del norte|estatal|north carolina|n\.c\.|nc|nc's|statewide|general assembly|"
                         r"ncga|legislat|lawmakers|stein|berger|destin hall|jeff jackson|governor|gov\.)", re.I)
+# Sports phrases strong enough to win over politics words like "vote" or "council".
+SPORTY = re.compile(r"\b(athletes? of the week|players? of the week|all-(conference|state|area|county)|"
+                    r"high school (football|basketball|baseball|softball|soccer|volleyball|wrestling|sports)|"
+                    r"state championship|nchsaa|bowl game|playoff|signing day|commits? to|head coach)\b", re.I)
 BLOX_RSS = "/search/?f=rss&t=article&l=50&s=start_time&sd=desc"
 FALLBACKS = ["/feed/", "/rss", "/feed", "/rss.xml", "/feed.xml", "/index.rss"]
 
@@ -52,7 +56,7 @@ def classify(title, url, home_words, default_scope):
     path = urlparse(url).path
     if OPP.search(path) or re.match(r"^(opinion|editorial|letter|column|commentary)\s*[:|-]", title, re.I):
         return "OP"
-    if SPTP.search(path) or (SPT.search(title) and not POL.search(title)):
+    if SPTP.search(path) or SPORTY.search(title) or (SPT.search(title) and not POL.search(title)):
         return "SPT"
     pol = bool(POL.search(title) or re.search(r"\bICE\b", title) or POLP.search(path))
     local = any(w and re.search(r"\b" + re.escape(w) + r"\b", title, re.I) for w in home_words)
